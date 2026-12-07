@@ -136,9 +136,10 @@ input[type=range]{width:100%;accent-color:var(--hot);min-height:32px}
 </style>
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mt">
   <div class="in">
-    <h2 id="mt" style="font-size:24px">이미지를 길게 눌러 저장하세요</h2>
-    <p class="note" style="margin:0">이 화면에서는 바로 내려받기가 안 돼요. 아래 사진을 길게 누르거나(휴대폰) 오른쪽 클릭 → "이미지 저장"으로 받아 주세요.</p>
+    <h2 id="mt" style="font-size:24px">사진을 저장하세요</h2>
+    <p class="note" style="margin:0">아래 사진을 <b>길게 눌러</b> "사진 저장" 또는 "이미지 저장"을 누르면 갤러리(사진 앱)에 저장돼요. 컴퓨터에서는 오른쪽 클릭 → "이미지를 다른 이름으로 저장"을 눌러 주세요.</p>
     <img id="mimg" alt="저장할 네컷 사진">
+    <button class="btn hot" id="mshare" hidden>사진 앱에 저장 · 공유하기</button>
     <button class="btn" id="mclose">닫기</button>
   </div>
 </div>
@@ -290,13 +291,18 @@ function makeCanvas(print){
   c.strokeStyle='rgba(128,128,128,.5)';c.lineWidth=1;c.beginPath();c.moveTo(600,0);c.lineTo(600,12);c.moveTo(600,1788);c.lineTo(600,1800);c.stroke();return sheet;
 }
 let dl=null;
+const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform));
+let shareFile=null;
 async function save(print){
-  const c=makeCanvas(print),name=`네컷_${today.replaceAll('.','')}${print?'_4x6':''}.jpg`;flash();
+  const c=makeCanvas(print),name=`four-cut-${today.replaceAll('.','')}${print?'-4x6':''}.jpg`;flash();
   const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.95));
   if(dl){try{await dl.save({filename:name,data:blob});status('저장했어요! 4×6(10×15cm) 사진으로 인화하세요.');return}catch(e){if(e&&e.code==='declined'){status('저장을 취소했어요.');return}if(e&&e.code==='rate_limited'){status('잠시 후 다시 눌러 주세요.');return}}}
-  if(!window.claude){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);status('저장했어요! 4×6(10×15cm) 사진으로 인화하세요.');return}
+  if(!window.claude&&!mobile){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);status('저장했어요! 4×6(10×15cm) 사진으로 인화하세요.');return}
+  shareFile=null;try{const f=new File([blob],name,{type:'image/jpeg'});if(navigator.canShare&&navigator.canShare({files:[f]}))shareFile=f}catch(e){}
+  $('mshare').hidden=!shareFile;
   $('mimg').src=c.toDataURL('image/jpeg',0.95);$('modal').classList.add('open');$('mclose').focus();
 }
+$('mshare').onclick=async()=>{if(!shareFile)return;try{await navigator.share({files:[shareFile]})}catch(e){if(e&&e.name!=='AbortError')status('공유 창을 열 수 없어요. 사진을 길게 눌러 저장해 주세요.')}};
 $('savePrint').onclick=()=>save(true);
 $('saveSolo').onclick=()=>save(false);
 $('mclose').onclick=()=>$('modal').classList.remove('open');
